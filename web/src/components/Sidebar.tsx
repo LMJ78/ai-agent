@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronRight,
   GraduationCap,
+  Layers3,
+  LayoutDashboard,
   Library,
   ListChecks,
   LogOut,
@@ -24,6 +26,8 @@ import type { ChatSession, User } from "../types";
 import { LifeTodoCard } from "./LifeTodoCard";
 
 export type PageKey =
+  | "home"
+  | "course"
   | "chat"
   | "review"
   | "knowledge"
@@ -54,6 +58,8 @@ type Props = {
 };
 
 const STUDY_PAGES: { key: PageKey; label: string; icon: typeof MessageSquare }[] = [
+  { key: "home", label: "学习首页", icon: LayoutDashboard },
+  { key: "course", label: "课程", icon: Layers3 },
   { key: "chat", label: "聊天", icon: MessageSquare },
   { key: "review", label: "错题本", icon: Brain },
   { key: "knowledge", label: "知识库", icon: Library },

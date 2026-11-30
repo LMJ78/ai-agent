@@ -18,6 +18,7 @@ from app.api.calendar import router as calendar_router
 from app.api.chat import router as chat_router
 from app.api.courses import router as courses_router
 from app.api.documents import router as documents_router
+from app.api.focus import router as focus_router
 from app.api.habits import router as habits_router
 from app.api.memories import router as memories_router
 from app.api.news import router as news_router
@@ -28,6 +29,7 @@ from app.api.quizzes import router as quizzes_router
 from app.api.review import router as review_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
+from app.api.study import router as study_router
 from app.api.todos import router as todos_router
 from app.api.usage import router as usage_router
 from app.config import settings
@@ -82,6 +84,8 @@ app.include_router(news_router, prefix="/api", tags=["news"])
 app.include_router(notifications_router, prefix="/api", tags=["notifications"])
 app.include_router(habits_router, prefix="/api", tags=["habits"])
 app.include_router(usage_router, prefix="/api", tags=["usage"])
+app.include_router(study_router, prefix="/api", tags=["study"])
+app.include_router(focus_router, prefix="/api", tags=["focus"])
 
 # React 开发服务器（Vite）直接请求 8000 时使用；生产同源部署不需要。
 app.add_middleware(

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Coffee, GraduationCap, Menu, PanelLeftOpen } from "lucide-react";
 import { Sidebar, type PageKey } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
+import { Pomodoro } from "./components/Pomodoro";
 import { LoginPage } from "./pages/LoginPage";
 import { KnowledgePage } from "./pages/KnowledgePage";
 import { QuestionBankPage } from "./pages/QuestionBankPage";
@@ -11,11 +12,14 @@ import { NewsPage } from "./pages/NewsPage";
 import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { StudyHomePage } from "./pages/StudyHomePage";
+import { CourseWorkspacePage } from "./pages/CourseWorkspacePage";
 import { ApiError, api, clearAuth, getStoredUser, getToken, me } from "./lib/api";
 import type {
   AuthResponse,
   ChatSession,
   CourseSummary,
+  DocumentContext,
   QuestionItem,
   User
 } from "./types";
@@ -25,13 +29,27 @@ type Toast = { id: number; text: string; kind: "ok" | "error" };
 export default function App() {
   const [user, setUser] = useState<User | null>(() => getStoredUser());
   const [booting, setBooting] = useState(true);
-  const [page, setPage] = useState<PageKey>("chat");
+  const [page, setPage] = useState<PageKey>("home");
   const [mode, setMode] = useState<"study" | "life">("study");
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [activeSession, setActiveSession] = useState<ChatSession | null>(null);
-  const [activeCourse, setActiveCourse] = useState("算法设计与分析");
+  // 不再把课程写死；优先恢复上次选择，否则用 /api/courses 的第一门课。
+  const [activeCourse, setActiveCourse] = useState(
+    () => localStorage.getItem("ai_agent_active_course") || ""
+  );
+  const [studyCourse, setStudyCourse] = useState(
+    () => localStorage.getItem("ai_agent_study_course") || ""
+  );
+  const [knowledgeFilter, setKnowledgeFilter] = useState<{ course: string; chapter: string }>({
+    course: "",
+    chapter: ""
+  });
+  const [reviewCourse, setReviewCourse] = useState("");
   const [selectedQuestion, setSelectedQuestion] = useState<QuestionItem | null>(null);
+  const [documentContext, setDocumentContext] = useState<DocumentContext | null>(null);
+  const [pomodoroOpen, setPomodoroOpen] = useState(false);
+  const [studyRefresh, setStudyRefresh] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem("ai_agent_sidebar_collapsed") === "1"
@@ -52,6 +70,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem("ai_agent_sidebar_collapsed", sidebarCollapsed ? "1" : "0");
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (activeCourse) localStorage.setItem("ai_agent_active_course", activeCourse);
+  }, [activeCourse]);
+
+  useEffect(() => {
+    if (studyCourse) localStorage.setItem("ai_agent_study_course", studyCourse);
+  }, [studyCourse]);
 
   const refreshSessions = async (selectId?: number, modeOverride?: "study" | "life") => {
     const requestId = ++sessionsRequest.current;
@@ -76,7 +102,14 @@ export default function App() {
 
   const refreshCourses = async () => {
     try {
-      setCourses(await api<CourseSummary[]>("/api/courses"));
+      const data = await api<CourseSummary[]>("/api/courses");
+      setCourses(data);
+      const first = data[0]?.name || "";
+      if (first) {
+        const names = new Set(data.map((item) => item.name));
+        setActiveCourse((prev) => (prev && names.has(prev) ? prev : first));
+        setStudyCourse((prev) => (prev && names.has(prev) ? prev : first));
+      }
     } catch {
       // 课程列表失败不影响聊天
     }
@@ -151,7 +184,7 @@ export default function App() {
 
   const handleAuthed = (data: AuthResponse) => {
     setUser(data.user);
-    setPage("chat");
+    setPage("home");
     setBooting(false);
   };
 
@@ -162,6 +195,11 @@ export default function App() {
     setCourses([]);
     setActiveSession(null);
     setSelectedQuestion(null);
+    setDocumentContext(null);
+    setActiveCourse("");
+    setStudyCourse("");
+    localStorage.removeItem("ai_agent_active_course");
+    localStorage.removeItem("ai_agent_study_course");
   };
 
   const changeMode = (next: "study" | "life") => {
@@ -169,11 +207,12 @@ export default function App() {
     setMode(next);
     setSessions([]);
     setSelectedQuestion(null);
+    setDocumentContext(null);
     const validPages =
       next === "life"
         ? ["chat", "news", "calendar", "habits", "settings", "notifications"]
-        : ["chat", "review", "knowledge", "questions", "notifications"];
-    if (!validPages.includes(page)) setPage("chat");
+        : ["home", "course", "chat", "review", "knowledge", "questions", "notifications"];
+    if (!validPages.includes(page)) setPage(next === "study" ? "home" : "chat");
     if (activeSession) {
       setActiveSession(null);
       notify(next === "study" ? "已切到学习模式，开一个新对话" : "已切到生活模式，开一个新对话");
@@ -184,15 +223,63 @@ export default function App() {
     setPage("chat");
     setActiveSession(null);
     setSelectedQuestion(null);
-    setActiveCourse(courses[0]?.name || "算法设计与分析");
+    setDocumentContext(null);
+    setActiveCourse(courses[0]?.name || "");
   };
 
   const selectSession = (session: ChatSession) => {
     setPage("chat");
     setActiveSession(session);
     setSelectedQuestion(null);
+    setDocumentContext(null);
     setMode(session.mode === "life" ? "life" : "study");
     if (session.course) setActiveCourse(session.course);
+  };
+
+  const openStudyChat = (course?: string, sessionId?: number) => {
+    setMode("study");
+    setPage("chat");
+    setSelectedQuestion(null);
+    setDocumentContext(null);
+    if (course) setActiveCourse(course);
+    if (sessionId != null) {
+      const found = sessions.find((item) => item.id === sessionId) || null;
+      setActiveSession(found);
+      if (found?.course) setActiveCourse(found.course);
+    } else {
+      setActiveSession(null);
+    }
+  };
+
+  const openCourse = (course: string) => {
+    setStudyCourse(course);
+    setActiveCourse(course);
+    setMode("study");
+    setPage("course");
+  };
+
+  const openKnowledge = (course = "", chapter = "") => {
+    setKnowledgeFilter({ course, chapter });
+    if (course) setActiveCourse(course);
+    setMode("study");
+    setPage("knowledge");
+  };
+
+  const openReview = (course = "") => {
+    setReviewCourse(course);
+    if (course) setActiveCourse(course);
+    setMode("study");
+    setPage("review");
+  };
+
+  const askDocumentPage = (context: DocumentContext) => {
+    setDocumentContext(context);
+    setSelectedQuestion(null);
+    setActiveSession(null);
+    setActiveCourse(context.course || activeCourse);
+    setMode("study");
+    setPage("chat");
+    notify(`已选《${context.filename}》第 ${context.page} 页，直接问就行`);
   };
 
   const removeSession = async (session: ChatSession) => {
@@ -223,7 +310,13 @@ export default function App() {
 
   const openNotificationLink = (link: string) => {
     const target = (link || "notifications") as PageKey;
-    if (target === "review" || target === "knowledge" || target === "questions") {
+    if (
+      target === "home" ||
+      target === "course" ||
+      target === "review" ||
+      target === "knowledge" ||
+      target === "questions"
+    ) {
       setMode("study");
     }
     if (["news", "calendar", "habits", "settings"].includes(target)) {
@@ -234,6 +327,8 @@ export default function App() {
   };
 
   const topTitle = useMemo(() => {
+    if (page === "home") return "学习首页";
+    if (page === "course") return studyCourse || "课程";
     if (page === "knowledge") return "知识库";
     if (page === "questions") return "题库";
     if (page === "review") return "错题本";
@@ -243,9 +338,11 @@ export default function App() {
     if (page === "settings") return "设置与用量";
     if (page === "notifications") return "通知";
     return activeSession?.title || (selectedQuestion ? "讲解这道题" : "新对话");
-  }, [page, activeSession, selectedQuestion]);
+  }, [page, activeSession, selectedQuestion, studyCourse]);
 
   const pageSubtitle = useMemo(() => {
+    if (page === "home") return "今天该学什么、专注了多久，都在这里";
+    if (page === "course") return "按章节看课件、错题和掌握度";
     if (page === "knowledge") return "公共课件 + 你的资料，按科目归档";
     if (page === "questions") return "按科目归档的题目和原图";
     if (page === "review") return "答错的题，过几天再来一次";
@@ -342,6 +439,31 @@ export default function App() {
         </header>
 
         <div className="content">
+          {page === "home" && (
+            <StudyHomePage
+              refreshKey={studyRefresh}
+              onOpenChat={openStudyChat}
+              onOpenCourse={openCourse}
+              onOpenKnowledge={openKnowledge}
+              onOpenReview={openReview}
+              onStartFocus={() => setPomodoroOpen(true)}
+              notify={notify}
+            />
+          )}
+          {page === "course" && (
+            <CourseWorkspacePage
+              course={studyCourse}
+              courses={courses}
+              onCourseChange={(course) => {
+                setStudyCourse(course);
+                setActiveCourse(course);
+              }}
+              onOpenKnowledge={openKnowledge}
+              onOpenReview={openReview}
+              onOpenChat={openStudyChat}
+              onBackHome={() => setPage("home")}
+            />
+          )}
           {page === "chat" && (
             <ChatView
               mode={mode}
@@ -349,8 +471,10 @@ export default function App() {
               activeSession={activeSession}
               activeCourse={activeCourse}
               question={selectedQuestion}
+              documentContext={documentContext}
               onCourseChange={setActiveCourse}
               onClearQuestion={() => setSelectedQuestion(null)}
+              onClearDocumentContext={() => setDocumentContext(null)}
               onSessionCreated={(id) => void refreshSessions(id)}
               onSessionsChanged={() => void refreshSessions()}
             />
@@ -358,6 +482,9 @@ export default function App() {
           {page === "knowledge" && (
             <KnowledgePage
               courses={courses}
+              initialCourse={knowledgeFilter.course}
+              initialChapter={knowledgeFilter.chapter}
+              onAskPage={askDocumentPage}
               onChanged={() => void refreshCourses()}
               notify={notify}
             />
@@ -370,7 +497,7 @@ export default function App() {
               onChanged={() => void refreshCourses()}
             />
           )}
-          {page === "review" && <ReviewPage />}
+          {page === "review" && <ReviewPage initialCourse={reviewCourse} />}
           {page === "news" && <NewsPage />}
           {page === "calendar" && <CalendarPage />}
           {page === "habits" && <HabitsPage />}
@@ -390,6 +517,16 @@ export default function App() {
           onClick={() => setSidebarOpen(false)}
         />
       )}
+
+      <Pomodoro
+        mode={mode}
+        courses={courses}
+        defaultCourse={activeCourse}
+        open={pomodoroOpen}
+        onOpenChange={setPomodoroOpen}
+        onRecorded={() => setStudyRefresh((value) => value + 1)}
+        notify={notify}
+      />
 
       {toasts.map((toast) => (
         <div className={`toast ${toast.kind === "error" ? "error" : ""}`} key={toast.id}>

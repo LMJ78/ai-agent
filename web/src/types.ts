@@ -278,3 +278,117 @@ export type NotificationsResponse = {
   items: NotificationItem[];
   unread: number;
 };
+
+export type DocumentContext = {
+  id: number;
+  filename: string;
+  page: number;
+  course: string;
+};
+
+export type StudyProfile = {
+  exam_date: string | null;
+  exam_course: string;
+  daily_goal_minutes: number;
+};
+
+export type StudyStats = {
+  active: number;
+  mastered: number;
+  due: number;
+  total: number;
+  today_focus_minutes: number;
+  week_focus_minutes: number;
+  streak_days: number;
+  documents: number;
+  questions: number;
+};
+
+export type StudyCourseSummary = {
+  name: string;
+  documents: number;
+  sessions: number;
+  reviews: number;
+};
+
+export type FocusDay = { date: string; minutes: number };
+export type FocusCourse = { course: string; minutes: number };
+
+export type FocusStats = {
+  today_minutes: number;
+  week_minutes: number;
+  streak_days: number;
+  sessions: number;
+  by_day: FocusDay[];
+  by_course: FocusCourse[];
+};
+
+export type StudySuggestion = {
+  kind: "review" | "focus" | "chat" | "knowledge";
+  title: string;
+  body: string;
+  action: string;
+  session_id?: number;
+  document_id?: number;
+  course?: string;
+};
+
+export type RecentSession = {
+  id: number;
+  title: string;
+  course: string;
+  updated_at: string;
+};
+
+export type StudyOverview = {
+  profile: StudyProfile;
+  exam_days: number | null;
+  stats: StudyStats;
+  focus: FocusStats;
+  courses: StudyCourseSummary[];
+  recent_sessions: RecentSession[];
+  suggestions: StudySuggestion[];
+};
+
+export type StudyChapterDocument = {
+  id: number;
+  filename: string;
+  chapter: string;
+  course: string;
+};
+
+export type StudyChapter = {
+  chapter: string;
+  document_count: number;
+  question_count: number;
+  review_total: number;
+  review_active: number;
+  review_due: number;
+  review_mastered: number;
+  mastery: number;
+  documents: StudyChapterDocument[];
+};
+
+export type StudyWorkspace = {
+  course: string;
+  chapters: StudyChapter[];
+  stats: {
+    documents: number;
+    questions: number;
+    reviews: number;
+    due: number;
+    mastery: number;
+  };
+  recent_sessions: RecentSession[];
+};
+
+export type FocusSession = {
+  id: number;
+  task: string;
+  course: string;
+  started_at: string;
+  ended_at: string | null;
+  planned_minutes: number;
+  actual_minutes: number;
+  completed: boolean;
+};

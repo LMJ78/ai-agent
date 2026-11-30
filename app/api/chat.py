@@ -20,9 +20,10 @@ from app.agent.llm import LLMNotConfiguredError, get_client
 from app.agent.loop import run_agent
 from app.agent.prompts import build_system_prompt
 from app.config import settings
+from app.core.constants import SHARED_USER_ID
 from app.core.deps import get_current_user
 from app.db.base import SessionLocal, get_db
-from app.db.models import ChatSession, Message, Question, User, utcnow
+from app.db.models import ChatSession, Chunk, Document, Message, Question, User, utcnow
 from app.services.memories import (
     format_memories_for_prompt,
     recall_memories,
@@ -51,6 +52,16 @@ class ChatRequest(BaseModel):
     feynman: bool = Field(
         default=False,
         description="费曼模式：用户讲、AI 追问，不直接给答案",
+    )
+    document_id: int | None = Field(
+        default=None,
+        description="课件 id；配合 page 提问时，后端把对应页的文字拼进上下文",
+    )
+    page: int | None = Field(
+        default=None,
+        ge=1,
+        le=2000,
+        description="课件页码/幻灯片序号；只有 document_id 时有效",
     )
 
 
@@ -223,6 +234,36 @@ async def _stream_agent(
                 logger.exception("保存助手回复失败")
 
 
+def _document_context(db: Session, user_id: int, document_id: int, page: int | None) -> tuple[Document, Chunk | None]:
+    """校验课件可见性，并取指定页的 chunk；没有页码时取第一页。"""
+    doc = db.get(Document, document_id)
+    if doc is None or doc.user_id not in (user_id, SHARED_USER_ID):
+        raise HTTPException(status_code=404, detail="课件不存在")
+    if page is not None and page < 1:
+        raise HTTPException(status_code=400, detail="页码必须从 1 开始")
+
+    chunks = db.scalars(
+        select(Chunk)
+        .where(Chunk.document_id == doc.id)
+        .order_by(Chunk.ordinal.asc())
+    ).all()
+    if not chunks:
+        return doc, None
+    if page is None:
+        return doc, chunks[0]
+
+    # 文字版 PDF / PPTX 的位置是「第 N 页」「第 N 张幻灯片」；
+    # 兼容 OCR 后位置可能有前后空格。
+    markers = (f"第 {page} 页", f"第{page}页", f"第 {page} 张幻灯片", f"第{page}张幻灯片")
+    for chunk in chunks:
+        if any(marker in (chunk.location or "") for marker in markers):
+            return doc, chunk
+    # 没有精确匹配时按序号兜底，避免用户点「第 1 页」却没有上下文。
+    if page - 1 < len(chunks):
+        return doc, chunks[page - 1]
+    return doc, None
+
+
 @router.post("/chat")
 async def chat(
     req: ChatRequest,
@@ -231,9 +272,37 @@ async def chat(
 ) -> StreamingResponse:
     question: Question | None = None
     course_override: str | None = None
+    document_context = ""
 
     if req.feynman and req.mode == "life":
         raise HTTPException(status_code=400, detail="费曼模式只在学习模式可用")
+
+    if req.page is not None and req.document_id is None:
+        raise HTTPException(status_code=400, detail="传了页码就要同时传课件 id")
+
+    if req.document_id is not None:
+        if req.mode == "life":
+            raise HTTPException(status_code=400, detail="课件提问请使用学习模式")
+        document, chunk = _document_context(db, user.id, req.document_id, req.page)
+        if req.course and document.course and req.course.strip() != document.course:
+            raise HTTPException(
+                status_code=409,
+                detail=f"这份课件属于「{document.course}」，不能按「{req.course}」提问",
+            )
+        course_override = course_override or req.course or document.course
+        if chunk is not None:
+            document_context = (
+                f"\n\n【课件上下文】\n"
+                f"《{document.filename}》{chunk.location or ''}\n"
+                f"{chunk.text}\n"
+                f"请优先依据这段课件回答；能对应时用 [L1] 标注依据。"
+            )
+        else:
+            document_context = (
+                f"\n\n【课件上下文】\n《{document.filename}》"
+                f"{f'第 {req.page} 页' if req.page else ''}\n"
+                "这一页没有可检索的文字，请结合文件名和用户问题回答，不要编造原文。"
+            )
 
     if req.question_id is not None:
         question = db.scalar(
@@ -278,6 +347,8 @@ async def chat(
     if question is not None:
         # 题干由后端拼接，前端只传一句「请讲解这道题」即可，避免题干被截断。
         message_text = f"{message_text}\n\n【待讲题目】\n{question.parsed_text}"
+    if document_context:
+        message_text = f"{message_text}{document_context}"
 
     # 用户说「记住……」时先落库，后面召回就能带上；模型再调 memory 也不会重复。
     try:

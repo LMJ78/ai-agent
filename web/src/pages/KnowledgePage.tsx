@@ -11,10 +11,13 @@ import {
   X
 } from "lucide-react";
 import { ApiError, api, getToken } from "../lib/api";
-import type { CourseSummary, DocumentItem } from "../types";
+import type { CourseSummary, DocumentContext, DocumentItem } from "../types";
 
 type Props = {
   courses: CourseSummary[];
+  initialCourse?: string;
+  initialChapter?: string;
+  onAskPage?: (context: DocumentContext) => void;
   onChanged: () => void;
   notify: (message: string, kind?: "ok" | "error") => void;
 };
@@ -30,12 +33,21 @@ type PreviewState = {
   pageCount?: number;
 };
 
-export function KnowledgePage({ courses, onChanged, notify }: Props) {
+export function KnowledgePage({
+  courses,
+  initialCourse = "",
+  initialChapter = "",
+  onAskPage,
+  onChanged,
+  notify
+}: Props) {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [course, setCourse] = useState("算法设计与分析");
   const [chapter, setChapter] = useState("");
+  const [filterCourse, setFilterCourse] = useState(initialCourse);
+  const [filterChapter, setFilterChapter] = useState(initialChapter);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [pdfZoom, setPdfZoom] = useState(1);
@@ -59,6 +71,11 @@ export function KnowledgePage({ courses, onChanged, notify }: Props) {
   }, []);
 
   useEffect(() => {
+    setFilterCourse(initialCourse);
+    setFilterChapter(initialChapter);
+  }, [initialCourse, initialChapter]);
+
+  useEffect(() => {
     return () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
@@ -66,7 +83,10 @@ export function KnowledgePage({ courses, onChanged, notify }: Props) {
 
   const groups = useMemo(() => {
     const map = new Map<string, DocumentItem[]>();
+    const chapterQuery = filterChapter.trim().toLowerCase();
     for (const doc of documents) {
+      if (filterCourse && (doc.course?.trim() || "未分类") !== filterCourse) continue;
+      if (chapterQuery && !(doc.chapter || "").toLowerCase().includes(chapterQuery)) continue;
       const name = doc.course?.trim() || "未分类";
       const list = map.get(name) || [];
       list.push(doc);
@@ -78,7 +98,7 @@ export function KnowledgePage({ courses, onChanged, notify }: Props) {
         name,
         [...items].sort((a, b) => a.filename.localeCompare(b.filename, "zh-CN"))
       ] as const);
-  }, [documents]);
+  }, [documents, filterCourse, filterChapter]);
 
   const closePreview = () => {
     if (previewUrlRef.current) {
@@ -245,6 +265,41 @@ export function KnowledgePage({ courses, onChanged, notify }: Props) {
           </div>
           <span className="badge">
             {documents.length} 份资料 · {groups.length} 个科目
+          </span>
+        </div>
+
+        <div className="knowledge-filter">
+          <select
+            className="select"
+            value={filterCourse}
+            onChange={(event) => setFilterCourse(event.target.value)}
+          >
+            <option value="">全部科目</option>
+            {[...new Set(documents.map((doc) => doc.course?.trim() || "未分类"))].map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input"
+            value={filterChapter}
+            onChange={(event) => setFilterChapter(event.target.value)}
+            placeholder="按章节筛选，例如 ch03"
+          />
+          {(filterCourse || filterChapter) && (
+            <button
+              className="btn ghost"
+              onClick={() => {
+                setFilterCourse("");
+                setFilterChapter("");
+              }}
+            >
+              清除筛选
+            </button>
+          )}
+          <span className="faint">
+            显示 {groups.reduce((sum, [, items]) => sum + items.length, 0)} / {documents.length} 份
           </span>
         </div>
 
@@ -425,6 +480,23 @@ export function KnowledgePage({ courses, onChanged, notify }: Props) {
                 </span>
               </div>
               <div className="row">
+                {onAskPage && preview.kind !== "none" && (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      onAskPage({
+                        id: preview.doc.id,
+                        filename: preview.doc.filename,
+                        page: preview.page || 1,
+                        course: preview.doc.course
+                      });
+                      closePreview();
+                    }}
+                  >
+                    <BookOpen size={14} /> 问这一页
+                  </button>
+                )}
                 <button type="button" className="btn" onClick={() => void download(preview.doc)}>
                   <Download size={14} /> 下载原文件
                 </button>

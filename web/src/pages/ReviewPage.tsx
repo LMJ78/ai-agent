@@ -5,7 +5,12 @@ import type { ReviewItem, ReviewMastery, ReviewPlan, ReviewStats } from "../type
 
 type Filter = "due" | "all" | "mastered";
 
-export function ReviewPage() {
+type Props = {
+  initialCourse?: string;
+};
+
+export function ReviewPage({ initialCourse = "" }: Props) {
+  const [course, setCourse] = useState(initialCourse);
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [stats, setStats] = useState<ReviewStats | null>(null);
   const [mastery, setMastery] = useState<ReviewMastery[]>([]);
@@ -20,17 +25,18 @@ export function ReviewPage() {
 
   const load = async (next: Filter = filter) => {
     setLoading(true);
+    const courseQuery = course ? `&course=${encodeURIComponent(course)}` : "";
     try {
       const query =
         next === "due"
-          ? "/api/review/items?due_only=true&limit=100"
+          ? `/api/review/items?due_only=true&limit=100${courseQuery}`
           : next === "mastered"
-            ? "/api/review/items?status=mastered&limit=100"
-            : "/api/review/items?limit=100";
+            ? `/api/review/items?status=mastered&limit=100${courseQuery}`
+            : `/api/review/items?limit=100${courseQuery}`;
       const [list, summary, masteryRows] = await Promise.all([
         api<ReviewItem[]>(query),
         api<ReviewStats>("/api/review/stats"),
-        api<ReviewMastery[]>("/api/review/mastery")
+        api<ReviewMastery[]>(`/api/review/mastery${course ? `?course=${encodeURIComponent(course)}` : ""}`)
       ]);
       setItems(list);
       setStats(summary);
@@ -43,9 +49,13 @@ export function ReviewPage() {
   };
 
   useEffect(() => {
+    setCourse(initialCourse);
+  }, [initialCourse]);
+
+  useEffect(() => {
     void load(filter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+  }, [filter, course]);
 
   const submit = async (item: ReviewItem) => {
     const answer = answers[item.id];
@@ -82,7 +92,9 @@ export function ReviewPage() {
     setPlanLoading(true);
     try {
       const data = await api<ReviewPlan>(
-        `/api/review/plan?exam_date=${encodeURIComponent(examDate)}`
+        `/api/review/plan?exam_date=${encodeURIComponent(examDate)}${
+          course ? `&course=${encodeURIComponent(course)}` : ""
+        }`
       );
       setPlan(data);
     } finally {
@@ -98,7 +110,14 @@ export function ReviewPage() {
             <h1>错题本</h1>
             <p>自测答错会自动收录；聊天讲解完也可以手动加入。按 3 / 7 / 14 / 30 天复习。</p>
           </div>
-          <span className="badge">{stats ? `${stats.active} 道待掌握` : ""}</span>
+          <div className="page-head-actions">
+            {course && (
+              <button className="badge filter-chip" onClick={() => setCourse("")} title="清除课程筛选">
+                只看 {course} ×
+              </button>
+            )}
+            <span className="badge">{stats ? `${stats.active} 道待掌握` : ""}</span>
+          </div>
         </div>
 
         {stats && (

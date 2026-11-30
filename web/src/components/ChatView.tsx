@@ -18,6 +18,7 @@ import type {
   ChatSession,
   Citation,
   CourseSummary,
+  DocumentContext,
   QuestionItem,
   ToolTrace
 } from "../types";
@@ -81,8 +82,10 @@ type Props = {
   activeSession: ChatSession | null;
   activeCourse: string;
   question: QuestionItem | null;
+  documentContext?: DocumentContext | null;
   onCourseChange: (course: string) => void;
   onClearQuestion: () => void;
+  onClearDocumentContext?: () => void;
   onSessionCreated: (id: number) => void;
   onSessionsChanged: () => void;
 };
@@ -119,8 +122,10 @@ export function ChatView({
   activeSession,
   activeCourse,
   question,
+  documentContext,
   onCourseChange,
   onClearQuestion,
+  onClearDocumentContext,
   onSessionCreated,
   onSessionsChanged
 }: Props) {
@@ -186,8 +191,14 @@ export function ChatView({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length, loading]);
 
-  const currentCourse = question?.course || activeCourse || courses[0]?.name || "算法设计与分析";
-  const canSend = !loading && (input.trim().length > 0 || Boolean(question));
+  const currentCourse =
+    question?.course ||
+    documentContext?.course ||
+    activeCourse ||
+    courses[0]?.name ||
+    "算法设计与分析";
+  const canSend =
+    !loading && (input.trim().length > 0 || Boolean(question) || Boolean(documentContext));
 
   const updateAssistant = (key: string, updater: (message: UiMessage) => UiMessage) => {
     setMessages((prev) => prev.map((item) => (item.key === key ? updater(item) : item)));
@@ -249,13 +260,19 @@ export function ChatView({
     try {
       await streamChat(
         {
-          message: text || "请讲解这道题。",
+          message:
+            text ||
+            (documentContext
+              ? `请解释《${documentContext.filename}》第 ${documentContext.page} 页。`
+              : "请讲解这道题。"),
           session_id: sessionId,
           mode,
           course: mode === "study" ? currentCourse : undefined,
           question_id: activeQuestion?.id,
           teaching_stage: stage === "auto" ? undefined : stage,
-          feynman
+          feynman,
+          document_id: documentContext?.id,
+          page: documentContext?.page
         },
         {
           onSession: (id) => {
@@ -526,6 +543,23 @@ export function ChatView({
               </button>
             </div>
           )}
+          {documentContext && (
+            <div className="selected-question document-context">
+              <FileText size={13} />
+              <span>
+                正在看：{documentContext.filename} · 第 {documentContext.page} 页
+              </span>
+              {onClearDocumentContext && (
+                <button
+                  className="icon-btn"
+                  onClick={onClearDocumentContext}
+                  aria-label="取消课件上下文"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          )}
           {mode === "study" && (
             <div className="stage-row">
               <span className="faint" style={{ fontSize: 10.5 }}>
@@ -564,6 +598,8 @@ export function ChatView({
                   ? "用你自己的话讲一遍这个概念，我来找漏洞…"
                   : question
                     ? "可以直接发送，让老师按这道题讲；也可以补充你的卡点"
+                    : documentContext
+                      ? "就这一页提问，或直接发送让我解释这一页"
                     : mode === "study"
                       ? "问课件、问题目，或者让我一步一步讲…"
                       : "说说今天的事，或者让我记住一件重要的事…"

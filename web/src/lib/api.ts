@@ -99,6 +99,8 @@ export type ChatPayload = {
   question_id?: number;
   teaching_stage?: "hint" | "step" | "answer";
   feynman?: boolean;
+  document_id?: number;
+  page?: number;
 };
 
 type StreamHandlers = {
