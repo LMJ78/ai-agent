@@ -1,4 +1,4 @@
-@import "katex/dist/katex.min.css";
+﻿@import "katex/dist/katex.min.css";
 
 :root {
   font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -133,6 +133,61 @@ a {
   font-size: 11px;
   color: var(--faint);
   margin-top: 2px;
+}
+
+.sidebar-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sidebar-mode-switch button {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--faint);
+  padding: 7px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.sidebar-mode-switch button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-mode-switch button.active {
+  color: var(--text);
+  background: var(--panel-2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+[data-mode="life"] .sidebar-mode-switch button.active {
+  color: #ffd8b0;
+  background: rgba(240, 148, 75, 0.15);
+}
+
+.sidebar-mode-switch.compact {
+  grid-template-columns: 1fr;
+}
+
+.sidebar-mode-switch.compact button {
+  padding: 7px 0;
+}
+
+.sidebar-mode-switch.compact button:not(.active) {
+  opacity: 0.58;
 }
 
 .new-chat {
@@ -279,12 +334,93 @@ a {
   background: rgba(255, 255, 255, 0.045);
 }
 
-.sidebar-footer {
+.account-area {
+  position: relative;
   border-top: 1px solid var(--border);
-  padding: 10px;
+  padding: 8px;
+}
+
+.account-trigger {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.account-trigger:hover,
+.account-trigger.open {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.account-chevron {
+  color: var(--faint);
+  flex: 0 0 auto;
+  transition: transform 0.18s ease;
+}
+
+.account-trigger.open .account-chevron {
+  transform: rotate(180deg);
+}
+
+.account-menu {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% - 2px);
+  z-index: 60;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+}
+
+.account-menu-head {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px 9px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+
+.account-menu-head strong {
+  font-size: 12px;
+}
+
+.account-menu-head span {
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.account-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.account-menu button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.account-menu button.danger {
+  color: #ff9b9b;
 }
 
 .avatar {
@@ -1603,8 +1739,19 @@ a {
   padding: 9px 0;
 }
 
-.sidebar.collapsed .sidebar-footer {
+.sidebar.collapsed .account-trigger {
   justify-content: center;
+  padding: 8px 0;
+}
+
+.sidebar.collapsed .account-chevron {
+  display: none;
+}
+
+.sidebar.collapsed .account-menu {
+  left: 8px;
+  right: auto;
+  width: 190px;
 }
 
 .desktop-expand {
@@ -1710,8 +1857,12 @@ a {
   }
 
   .sidebar.collapsed .brand,
-  .sidebar.collapsed .sidebar-footer {
+  .sidebar.collapsed .account-trigger {
     justify-content: flex-start;
+  }
+
+  .sidebar.collapsed .account-chevron {
+    display: block;
   }
 
   .sidebar.collapsed .nav-item {
@@ -4112,5 +4263,400 @@ a {
   .knowledge-filter .input {
     min-width: 0;
     flex: 1;
+  }
+}
+
+/* ---------- 生活首页 ---------- */
+.life-home {
+  max-width: 1180px;
+}
+.life-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 26px;
+  align-items: end;
+  border: 1px solid rgba(240, 148, 75, 0.2);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(240, 148, 75, 0.22), transparent 32%),
+    linear-gradient(135deg, rgba(240, 148, 75, 0.1), rgba(255, 255, 255, 0.02));
+  border-radius: 20px;
+  padding: 30px 32px;
+  margin-bottom: 18px;
+}
+.life-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f0a064;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.life-hero h2 {
+  font-size: clamp(26px, 3.2vw, 36px);
+  letter-spacing: -0.03em;
+  margin: 0 0 8px;
+}
+.life-hero p {
+  color: var(--muted);
+  max-width: 620px;
+  line-height: 1.8;
+  margin: 0;
+}
+.life-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.life-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(86px, 1fr));
+  gap: 8px;
+}
+.life-hero-stats div {
+  min-width: 86px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 14, 22, 0.36);
+}
+.life-hero-stats strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.2;
+}
+.life-hero-stats span {
+  font-size: 10px;
+  color: var(--faint);
+}
+.life-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+  gap: 14px;
+}
+.life-card {
+  padding: 18px;
+  min-width: 0;
+}
+.life-card .card-head {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+.life-card .card-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.life-card .card-head p {
+  margin: 4px 0 0;
+  color: var(--faint);
+  font-size: 11px;
+}
+.life-empty {
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--faint);
+  font-size: 12px;
+  text-align: center;
+}
+.life-timeline {
+  display: grid;
+  gap: 2px;
+}
+.life-timeline-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.life-timeline-row:first-child {
+  border-top: 0;
+}
+.life-time strong {
+  display: block;
+  font-size: 13px;
+}
+.life-time span {
+  font-size: 10px;
+  color: var(--faint);
+}
+.life-timeline-main strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.life-timeline-main span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--faint);
+  font-size: 11px;
+}
+.life-timeline-main em {
+  font-style: normal;
+  padding: 1px 6px;
+  border-radius: 99px;
+  border: 1px solid rgba(240, 148, 75, 0.24);
+  color: #f0a064;
+  margin-left: 6px;
+}
+.life-check-list,
+.life-habit-list,
+.life-news-list,
+.life-session-list {
+  display: grid;
+  gap: 4px;
+}
+.life-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  padding: 9px 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.life-check-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.life-check-box {
+  width: 17px;
+  height: 17px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+.life-check-row:hover .life-check-box {
+  border-color: #f0a064;
+}
+.life-check-main {
+  min-width: 0;
+  flex: 1;
+}
+.life-check-main strong {
+  display: block;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.life-check-main span {
+  font-size: 10px;
+  color: var(--faint);
+}
+.life-check-main span.overdue {
+  color: #ff9b9b;
+}
+.life-habit {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text);
+  padding: 9px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+.life-habit:hover {
+  border-color: rgba(240, 148, 75, 0.26);
+}
+.life-habit.done {
+  background: rgba(240, 148, 75, 0.11);
+  border-color: rgba(240, 148, 75, 0.22);
+}
+.life-habit-icon {
+  width: 27px;
+  height: 27px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 14px;
+}
+.life-habit-name {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.life-habit-streak {
+  color: #f0a064;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+}
+.life-news-row {
+  display: grid;
+  gap: 3px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.life-news-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.life-news-category {
+  color: #f0a064;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.life-news-row strong {
+  font-size: 12px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.life-news-source {
+  color: var(--faint);
+  font-size: 10px;
+}
+.life-recent {
+  margin-top: 18px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.life-recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.life-recent-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.life-session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  padding: 9px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.life-session:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+}
+.life-session span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.life-session em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 10px;
+}
+
+/* ---------- 日程筛选 ---------- */
+.calendar-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.calendar-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.calendar-tabs button {
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--faint);
+  padding: 6px 11px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.calendar-tabs button.active {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.calendar-day.is-today > h3 {
+  color: #f0a064;
+}
+.today-pill {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid rgba(240, 148, 75, 0.3);
+  background: rgba(240, 148, 75, 0.1);
+  color: #f0a064;
+  font-size: 9px;
+  vertical-align: middle;
+}
+
+@media (max-width: 900px) {
+  .life-hero {
+    grid-template-columns: 1fr;
+    padding: 22px;
+    gap: 18px;
+  }
+  .life-hero-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .life-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .life-hero-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .calendar-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .calendar-tabs {
+    width: 100%;
+  }
+  .calendar-tabs button {
+    flex: 1;
+  }
+}
+
+
+@media (min-width: 901px) {
+  .account-menu {
+    left: calc(100% + 10px);
+    right: auto;
+    bottom: 8px;
+    width: 220px;
+  }
+  .sidebar.collapsed .account-menu {
+    left: calc(100% + 8px);
+    width: 200px;
   }
 }

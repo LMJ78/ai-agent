@@ -21,6 +21,7 @@ from app.api.documents import router as documents_router
 from app.api.focus import router as focus_router
 from app.api.habits import router as habits_router
 from app.api.memories import router as memories_router
+from app.api.life import router as life_router
 from app.api.news import router as news_router
 from app.api.notifications import router as notifications_router
 from app.api.push import router as push_router
@@ -84,6 +85,7 @@ app.include_router(news_router, prefix="/api", tags=["news"])
 app.include_router(notifications_router, prefix="/api", tags=["notifications"])
 app.include_router(habits_router, prefix="/api", tags=["habits"])
 app.include_router(usage_router, prefix="/api", tags=["usage"])
+app.include_router(life_router, prefix="/api", tags=["life"])
 app.include_router(study_router, prefix="/api", tags=["study"])
 app.include_router(focus_router, prefix="/api", tags=["focus"])
 

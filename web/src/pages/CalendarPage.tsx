@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, Clock3, LoaderCircle, MapPin, Plus, Trash2, Upload } from "lucide-react";
 import { ApiError, api } from "../lib/api";
 import type { CalendarConflict, CalendarEvent } from "../types";
+
+type Range = "today" | "week" | "all";
+
+function startOfDay(date: Date): Date {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
 
 function localInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -22,6 +30,7 @@ function formatWhen(value: string): string {
 export function CalendarPage() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [conflicts, setConflicts] = useState<CalendarConflict[]>([]);
+  const [range, setRange] = useState<Range>("week");
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
@@ -108,15 +117,41 @@ export function CalendarPage() {
     }
   };
 
-  const grouped = events.reduce<Record<string, CalendarEvent[]>>((acc, event) => {
-    const key = new Date(event.start_at).toLocaleDateString("zh-CN", {
-      month: "long",
-      day: "numeric",
-      weekday: "long"
+  const filtered = useMemo(() => {
+    const now = new Date();
+    const todayStart = startOfDay(now);
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+    const weekEnd = new Date(todayStart);
+    weekEnd.setDate(weekEnd.getDate() + 7);
+    return events.filter((event) => {
+      const start = new Date(event.start_at);
+      if (Number.isNaN(start.getTime())) return false;
+      if (range === "today") return start >= todayStart && start < tomorrowStart;
+      if (range === "week") return start >= todayStart && start < weekEnd;
+      return true;
     });
-    (acc[key] ||= []).push(event);
-    return acc;
-  }, {});
+  }, [events, range]);
+
+  const grouped = useMemo(
+    () =>
+      filtered.reduce<Record<string, CalendarEvent[]>>((acc, event) => {
+        const key = new Date(event.start_at).toLocaleDateString("zh-CN", {
+          month: "long",
+          day: "numeric",
+          weekday: "long"
+        });
+        (acc[key] ||= []).push(event);
+        return acc;
+      }, {}),
+    [filtered]
+  );
+
+  const todayLabel = new Date().toLocaleDateString("zh-CN", {
+    month: "long",
+    day: "numeric",
+    weekday: "long"
+  });
 
   return (
     <div className="page">
@@ -228,21 +263,40 @@ export function CalendarPage() {
           </div>
 
           <div>
+            <div className="calendar-toolbar">
+              <div className="calendar-tabs">
+                <button className={range === "today" ? "active" : ""} onClick={() => setRange("today")}>
+                  今天
+                </button>
+                <button className={range === "week" ? "active" : ""} onClick={() => setRange("week")}>
+                  本周
+                </button>
+                <button className={range === "all" ? "active" : ""} onClick={() => setRange("all")}>
+                  未来 30 天
+                </button>
+              </div>
+              <span className="faint">{filtered.length} 个安排</span>
+            </div>
             {loading ? (
               <div className="center" style={{ height: 200 }}>
                 <LoaderCircle className="spin" size={18} />
               </div>
-            ) : events.length === 0 ? (
+            ) : filtered.length === 0 ? (
               <div className="card empty-card">
                 <CalendarDays size={28} />
-                <strong>未来 30 天还没有日程</strong>
-                <span>手动加一条，或者导入手机日历的 .ics 文件。</span>
+                <strong>
+                  {range === "today" ? "今天没有安排" : range === "week" ? "本周没有安排" : "未来 30 天还没有日程"}
+                </strong>
+                <span>留点空白也很好，或者手动加一条。</span>
               </div>
             ) : (
               <div className="calendar-list">
                 {Object.entries(grouped).map(([day, rows]) => (
-                  <section key={day} className="calendar-day">
-                    <h3>{day}</h3>
+                  <section key={day} className={`calendar-day ${day === todayLabel ? "is-today" : ""}`}>
+                    <h3>
+                      {day}
+                      {day === todayLabel && <span className="today-pill">今天</span>}
+                    </h3>
                     {rows.map((event) => (
                       <div className="card event-row" key={`${event.id}-${event.start_at}`}>
                         <div className="event-time">

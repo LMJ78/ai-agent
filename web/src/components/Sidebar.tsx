@@ -6,6 +6,8 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
+  Coffee,
   GraduationCap,
   Layers3,
   LayoutDashboard,
@@ -54,6 +56,7 @@ type Props = {
   onDeleteSession: (session: ChatSession) => void;
   onNewChat: () => void;
   onPage: (page: PageKey) => void;
+  onModeChange: (mode: "study" | "life") => void;
   onLogout: () => void;
 };
 
@@ -68,11 +71,11 @@ const STUDY_PAGES: { key: PageKey; label: string; icon: typeof MessageSquare }[]
 ];
 
 const LIFE_PAGES: { key: PageKey; label: string; icon: typeof MessageSquare }[] = [
+  { key: "home", label: "生活首页", icon: LayoutDashboard },
   { key: "chat", label: "聊天", icon: MessageSquare },
-  { key: "news", label: "每日新闻", icon: Newspaper },
   { key: "calendar", label: "日程", icon: CalendarDays },
   { key: "habits", label: "习惯", icon: ListChecks },
-  { key: "settings", label: "设置与用量", icon: Settings },
+  { key: "news", label: "每日新闻", icon: Newspaper },
   { key: "notifications", label: "通知", icon: Bell }
 ];
 
@@ -105,10 +108,12 @@ export function Sidebar({
   onDeleteSession,
   onNewChat,
   onPage,
+  onModeChange,
   onLogout
 }: Props) {
   const [query, setQuery] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const groups = useMemo(() => {
     const map = new Map<string, ChatSession[]>();
@@ -142,7 +147,7 @@ export function Sidebar({
           <div className="brand-mark">伴</div>
           <div className="brand-copy">
             <div className="brand-name">伴学</div>
-            <div className="brand-sub">AI 学习与生活助手</div>
+            <div className="brand-sub">{mode === "study" ? "学习模式" : "生活模式"}</div>
           </div>
           <button
             className="icon-btn sidebar-collapse"
@@ -154,6 +159,29 @@ export function Sidebar({
           </button>
           <button className="icon-btn sidebar-close" onClick={onClose} aria-label="关闭侧边栏">
             <X size={16} />
+          </button>
+        </div>
+
+        <div className={`sidebar-mode-switch ${collapsed ? "compact" : ""}`} role="tablist" aria-label="切换模式">
+          <button
+            role="tab"
+            aria-selected={mode === "study"}
+            className={mode === "study" ? "active" : ""}
+            onClick={() => onModeChange("study")}
+            title="学习模式"
+          >
+            <GraduationCap size={14} />
+            <span className="nav-label">学习</span>
+          </button>
+          <button
+            role="tab"
+            aria-selected={mode === "life"}
+            className={mode === "life" ? "active" : ""}
+            onClick={() => onModeChange("life")}
+            title="生活模式"
+          >
+            <Coffee size={14} />
+            <span className="nav-label">生活</span>
           </button>
         </div>
 
@@ -258,14 +286,49 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="sidebar-footer">
-        <div className="avatar">{initial}</div>
-        <div className="user-meta">
-          <div className="user-name">{user.display_name || user.username}</div>
-          <div className="user-role">@{user.username}</div>
-        </div>
-        <button className="icon-btn" onClick={onLogout} title="退出登录" aria-label="退出登录">
-          <LogOut size={15} />
+      <div className="account-area">
+        {accountOpen && (
+          <div className="account-menu" role="menu">
+            <div className="account-menu-head">
+              <strong>{user.display_name || user.username}</strong>
+              <span>@{user.username}</span>
+            </div>
+            <button
+              role="menuitem"
+              onClick={() => {
+                setAccountOpen(false);
+                onPage("settings");
+                onClose();
+              }}
+            >
+              <Settings size={15} />
+              设置与用量
+            </button>
+            <button
+              role="menuitem"
+              className="danger"
+              onClick={() => {
+                setAccountOpen(false);
+                onLogout();
+              }}
+            >
+              <LogOut size={15} />
+              退出登录
+            </button>
+          </div>
+        )}
+        <button
+          className={`account-trigger ${accountOpen ? "open" : ""}`}
+          onClick={() => setAccountOpen((value) => !value)}
+          title="账号与设置"
+          aria-expanded={accountOpen}
+        >
+          <div className="avatar">{initial}</div>
+          <div className="user-meta">
+            <div className="user-name">{user.display_name || user.username}</div>
+            <div className="user-role">@{user.username}</div>
+          </div>
+          <ChevronUp size={14} className="account-chevron" />
         </button>
       </div>
     </aside>

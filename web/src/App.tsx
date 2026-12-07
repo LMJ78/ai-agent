@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Coffee, GraduationCap, Menu, PanelLeftOpen } from "lucide-react";
+import { Bell, Menu, PanelLeftOpen } from "lucide-react";
 import { Sidebar, type PageKey } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
 import { Pomodoro } from "./components/Pomodoro";
@@ -13,6 +13,7 @@ import { HabitsPage } from "./pages/HabitsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { StudyHomePage } from "./pages/StudyHomePage";
+import { LifeHomePage } from "./pages/LifeHomePage";
 import { CourseWorkspacePage } from "./pages/CourseWorkspacePage";
 import { ApiError, api, clearAuth, getStoredUser, getToken, me } from "./lib/api";
 import type {
@@ -173,6 +174,19 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, user?.id]);
 
+  // 打开 Agent 时先把今天的新闻抓回来；失败不影响登录和聊天。
+  useEffect(() => {
+    if (!user) return;
+    void api("/api/news?days=1")
+      .then(() => {
+        // 抓完后让生活首页重新取一次，避免首页先于新闻加载。
+        setStudyRefresh((value) => value + 1);
+      })
+      .catch(() => {
+        // 新闻抓取失败时保持静默，进新闻页仍可手动刷新。
+      });
+  }, [user?.id]);
+
   // 顶栏/侧栏红点：每分钟刷新一次，切页时也刷新。
   useEffect(() => {
     if (!user) return;
@@ -208,11 +222,8 @@ export default function App() {
     setSessions([]);
     setSelectedQuestion(null);
     setDocumentContext(null);
-    const validPages =
-      next === "life"
-        ? ["chat", "news", "calendar", "habits", "settings", "notifications"]
-        : ["home", "course", "chat", "review", "knowledge", "questions", "notifications"];
-    if (!validPages.includes(page)) setPage(next === "study" ? "home" : "chat");
+    // 模式切换直接回对应首页，避免停在空聊天里。
+    setPage("home");
     if (activeSession) {
       setActiveSession(null);
       notify(next === "study" ? "已切到学习模式，开一个新对话" : "已切到生活模式，开一个新对话");
@@ -246,6 +257,18 @@ export default function App() {
       const found = sessions.find((item) => item.id === sessionId) || null;
       setActiveSession(found);
       if (found?.course) setActiveCourse(found.course);
+    } else {
+      setActiveSession(null);
+    }
+  };
+
+  const openLifeChat = (sessionId?: number) => {
+    setMode("life");
+    setPage("chat");
+    setSelectedQuestion(null);
+    setDocumentContext(null);
+    if (sessionId != null) {
+      setActiveSession(sessions.find((item) => item.id === sessionId) || null);
     } else {
       setActiveSession(null);
     }
@@ -327,7 +350,7 @@ export default function App() {
   };
 
   const topTitle = useMemo(() => {
-    if (page === "home") return "学习首页";
+    if (page === "home") return mode === "study" ? "学习首页" : "生活首页";
     if (page === "course") return studyCourse || "课程";
     if (page === "knowledge") return "知识库";
     if (page === "questions") return "题库";
@@ -338,10 +361,14 @@ export default function App() {
     if (page === "settings") return "设置与用量";
     if (page === "notifications") return "通知";
     return activeSession?.title || (selectedQuestion ? "讲解这道题" : "新对话");
-  }, [page, activeSession, selectedQuestion, studyCourse]);
+  }, [page, activeSession, selectedQuestion, studyCourse, mode]);
 
   const pageSubtitle = useMemo(() => {
-    if (page === "home") return "今天该学什么、专注了多久，都在这里";
+    if (page === "home") {
+      return mode === "study"
+        ? "今天该学什么、专注了多久，都在这里"
+        : "今天有什么安排、状态怎么样，都在这里";
+    }
     if (page === "course") return "按章节看课件、错题和掌握度";
     if (page === "knowledge") return "公共课件 + 你的资料，按科目归档";
     if (page === "questions") return "按科目归档的题目和原图";
@@ -385,6 +412,7 @@ export default function App() {
           setPage(next);
           setSidebarOpen(false);
         }}
+        onModeChange={changeMode}
         onLogout={logout}
       />
 
@@ -420,26 +448,10 @@ export default function App() {
             )}
           </button>
 
-          {page === "chat" && (
-            <div className="mode-switch">
-              <button
-                className={`mode-btn ${mode === "study" ? "active" : ""}`}
-                onClick={() => changeMode("study")}
-              >
-                <GraduationCap size={13} /> 学习
-              </button>
-              <button
-                className={`mode-btn ${mode === "life" ? "active" : ""}`}
-                onClick={() => changeMode("life")}
-              >
-                <Coffee size={13} /> 生活
-              </button>
-            </div>
-          )}
         </header>
 
         <div className="content">
-          {page === "home" && (
+          {page === "home" && mode === "study" && (
             <StudyHomePage
               refreshKey={studyRefresh}
               onOpenChat={openStudyChat}
@@ -447,6 +459,16 @@ export default function App() {
               onOpenKnowledge={openKnowledge}
               onOpenReview={openReview}
               onStartFocus={() => setPomodoroOpen(true)}
+              notify={notify}
+            />
+          )}
+          {page === "home" && mode === "life" && (
+            <LifeHomePage
+              refreshKey={studyRefresh}
+              onOpenChat={openLifeChat}
+              onOpenCalendar={() => setPage("calendar")}
+              onOpenHabits={() => setPage("habits")}
+              onOpenNews={() => setPage("news")}
               notify={notify}
             />
           )}

@@ -274,6 +274,71 @@ export type NotificationItem = {
   created_at: string;
 };
 
+export type LifeEvent = {
+  id: number;
+  title: string;
+  location: string;
+  course: string;
+  start_at: string;
+  end_at: string;
+  recurrence: "none" | "weekly";
+};
+
+export type LifeTodo = {
+  id: number;
+  title: string;
+  due_at: string;
+  overdue: boolean;
+};
+
+export type LifeHabit = {
+  id: number;
+  name: string;
+  icon: string;
+  remind_at: string;
+  done_today: boolean;
+  streak: number;
+};
+
+export type LifeNews = {
+  id: number;
+  title: string;
+  summary: string;
+  url: string;
+  source: string;
+  category: string;
+  read: boolean;
+  starred: boolean;
+};
+
+export type LifeOverview = {
+  date: string;
+  weekday: string;
+  greeting: string;
+  suggestion: string;
+  events: LifeEvent[];
+  todos: LifeTodo[];
+  habits: {
+    total: number;
+    done: number;
+    items: LifeHabit[];
+  };
+  news: LifeNews[];
+  sessions: {
+    id: number;
+    title: string;
+    updated_at: string;
+    message_count: number;
+  }[];
+  stats: {
+    events: number;
+    todos: number;
+    habits_done: number;
+    habits_total: number;
+    news: number;
+  };
+};
+
 export type NotificationsResponse = {
   items: NotificationItem[];
   unread: number;
