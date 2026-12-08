@@ -7,6 +7,7 @@ from app.core.deps import get_current_user
 from app.db.base import get_db
 from app.db.models import User
 from app.services.usage import usage_summary
+from app.services.quota import quota_status
 
 router = APIRouter()
 
@@ -18,3 +19,12 @@ def summary(
     db: Session = Depends(get_db),
 ) -> dict:
     return usage_summary(db, user.id, days)
+
+
+@router.get("/usage/quota")
+def quota(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """今日额度：个人 + 全站，供设置页和聊天错误提示使用。"""
+    return quota_status(db, user.id)

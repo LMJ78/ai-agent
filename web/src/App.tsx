@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Menu, PanelLeftOpen } from "lucide-react";
 import { Sidebar, type PageKey } from "./components/Sidebar";
 import { ChatView } from "./components/ChatView";
+import { MobileNav } from "./components/MobileNav";
+import { Onboarding } from "./components/Onboarding";
 import { Pomodoro } from "./components/Pomodoro";
 import { LoginPage } from "./pages/LoginPage";
 import { KnowledgePage } from "./pages/KnowledgePage";
@@ -58,7 +60,19 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [unread, setUnread] = useState(0);
   const [reviewDue, setReviewDue] = useState(0);
+  const [onboarding, setOnboarding] = useState(false);
   const sessionsRequest = useRef(0);
+
+  useEffect(() => {
+    if (!user) return;
+    const key = `ai_agent_onboarded_${user.id}`;
+    if (!localStorage.getItem(key)) setOnboarding(true);
+  }, [user?.id]);
+
+  const closeOnboarding = () => {
+    if (user) localStorage.setItem(`ai_agent_onboarded_${user.id}`, "1");
+    setOnboarding(false);
+  };
 
   const notify = (text: string, kind: "ok" | "error" = "ok") => {
     const id = Date.now() + Math.random();
@@ -533,6 +547,15 @@ export default function App() {
         </div>
       </main>
 
+      <MobileNav
+        mode={mode}
+        page={page}
+        onNavigate={(next) => {
+          setPage(next);
+          setSidebarOpen(false);
+        }}
+      />
+
       {sidebarOpen && (
         <div
           style={{ position: "fixed", inset: 0, zIndex: 15 }}
@@ -549,6 +572,23 @@ export default function App() {
         onRecorded={() => setStudyRefresh((value) => value + 1)}
         notify={notify}
       />
+
+      {onboarding && (
+        <Onboarding
+          name={user.display_name || user.username}
+          onClose={closeOnboarding}
+          onStartStudy={() => {
+            setMode("study");
+            setPage("home");
+            closeOnboarding();
+          }}
+          onStartLife={() => {
+            setMode("life");
+            setPage("home");
+            closeOnboarding();
+          }}
+        />
+      )}
 
       {toasts.map((toast) => (
         <div className={`toast ${toast.kind === "error" ? "error" : ""}`} key={toast.id}>

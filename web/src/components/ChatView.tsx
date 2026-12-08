@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   GraduationCap,
+  RotateCcw,
   Square,
   Sparkles,
   X
@@ -319,6 +320,83 @@ export function ChatView({
     }
   };
 
+  const regenerate = async () => {
+    if (loading || !sessionId) return;
+    const assistantIndex = [...messages]
+      .map((item, index) => ({ item, index }))
+      .reverse()
+      .find((entry) => entry.item.role === "assistant" && !entry.item.pending)?.index;
+    if (assistantIndex === undefined) return;
+    const previousUser = [...messages.slice(0, assistantIndex)]
+      .reverse()
+      .find((item) => item.role === "user");
+    if (!previousUser) return;
+
+    const assistantKey = newKey();
+    const assistantMessage: UiMessage = {
+      key: assistantKey,
+      role: "assistant",
+      content: "",
+      trace: [],
+      pending: true,
+      created_at: new Date().toISOString()
+    };
+    setMessages((prev) => [...prev.slice(0, assistantIndex), assistantMessage]);
+    setError("");
+    setLoading(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      await streamChat(
+        {
+          message: previousUser.content,
+          session_id: sessionId,
+          mode,
+          course: mode === "study" ? currentCourse : undefined,
+          teaching_stage: stage === "auto" ? undefined : stage,
+          feynman
+        },
+        {
+          onDelta: (delta) => {
+            updateAssistant(assistantKey, (item) => ({ ...item, content: item.content + delta }));
+          },
+          onTool: (event) => {
+            updateAssistant(assistantKey, (item) => {
+              const trace: ToolTrace = {
+                type: event.type,
+                name: event.name,
+                arguments: event.arguments,
+                content: event.content
+              };
+              return { ...item, trace: [...(item.trace || []), trace] };
+            });
+          },
+          onCitations: (citations) => {
+            updateAssistant(assistantKey, (item) => ({ ...item, citations }));
+          },
+          onError: (message) => setError(message)
+        },
+        controller.signal
+      );
+    } catch (err: unknown) {
+      if ((err as Error)?.name !== "AbortError") {
+        const message =
+          err instanceof ApiError ? err.message : err instanceof Error ? err.message : "重新生成失败";
+        setError(message);
+        updateAssistant(assistantKey, (item) => ({
+          ...item,
+          content: item.content || `这次没有成功：${message}`
+        }));
+      }
+    } finally {
+      setLoading(false);
+      abortRef.current = null;
+      updateAssistant(assistantKey, (item) => ({ ...item, pending: false }));
+      onSessionsChanged();
+    }
+  };
+
   const stop = () => {
     abortRef.current?.abort();
     setLoading(false);
@@ -454,7 +532,7 @@ export function ChatView({
             </div>
           ) : (
             <div className="messages">
-              {messages.map((message) => (
+              {messages.map((message, index) => (
                 <div className={`message ${message.role}`} key={message.key}>
                   <div className="message-avatar">
                     {message.role === "assistant" ? "伴" : "我"}
@@ -510,6 +588,12 @@ export function ChatView({
                           <Copy size={11} style={{ marginRight: 4 }} />
                           复制
                         </button>
+                        {index === messages.length - 1 && !loading && (
+                          <button onClick={() => void regenerate()} title="用同一个问题重新回答">
+                            <RotateCcw size={11} style={{ marginRight: 4 }} />
+                            重新生成
+                          </button>
+                        )}
                         {mode === "study" && (
                           <button
                             className={reviewSaved[message.key] ? "review-add saved" : "review-add"}

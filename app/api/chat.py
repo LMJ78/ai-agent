@@ -29,6 +29,7 @@ from app.services.memories import (
     recall_memories,
     remember_explicit,
 )
+from app.services.quota import QuotaExceeded, ensure_quota
 from app.services.usage import record_usage
 from app.tools.time import format_now
 
@@ -334,6 +335,16 @@ async def chat(
         client = get_client()
     except LLMNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    # 额度检查放在建会话/写消息之前，超限时不会留下空会话。
+    try:
+        ensure_quota(db, user.id)
+    except QuotaExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=exc.message,
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from exc
 
     session = _get_or_create_session(db, user, req, course_override=course_override)
     history = _load_history(db, session.id, settings.history_limit)

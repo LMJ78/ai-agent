@@ -92,7 +92,8 @@ def _focus_stats(db: Session, user_id: int, days: int = 7) -> dict:
     by_day: dict[str, int] = defaultdict(int)
     by_course: dict[str, int] = defaultdict(int)
     for row in rows:
-        local = to_local(row.started_at)
+        # 跨零点结束的专注，按结束那天计入，避免 23:58 开始的番茄钟在第二天“消失”。
+        local = to_local(row.ended_at or row.started_at)
         if local is None:
             continue
         minutes = max(0, int(row.actual_minutes or 0))

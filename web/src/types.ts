@@ -237,6 +237,27 @@ export type UsageSummary = {
   series: UsageDay[];
 };
 
+export type QuotaPart = {
+  used: number;
+  limit: number;
+  remaining: number;
+  percent: number;
+};
+
+export type QuotaStatus = {
+  enabled: boolean;
+  date: string;
+  reset_at: string;
+  retry_after_seconds: number;
+  warn_percent: number;
+  limits: { turns: number; tokens: number; cost_yuan: number };
+  global_limits: { turns: number; tokens: number; cost_yuan: number };
+  user: { turns: QuotaPart; tokens: QuotaPart; cost_yuan: QuotaPart };
+  global: { turns: QuotaPart; tokens: QuotaPart; cost_yuan: QuotaPart };
+  exceeded: boolean;
+  message: string;
+};
+
 export type NewsItem = {
   id: number;
   title: string;

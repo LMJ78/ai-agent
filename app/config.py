@@ -72,6 +72,18 @@ class Settings(BaseSettings):
     deepseek_input_price_yuan: float = 2.0
     deepseek_output_price_yuan: float = 8.0
 
+    # 每日额度保护：用户级 + 全站级，任一超限就拒绝新的聊天请求。
+    # 10 人 × 20 轮/天，按约 5k 输入 + 700 输出估算，一天约 3 元；
+    # 全站 6.5 元/天给突发留一点余量，月上限约 195 元。
+    quota_enabled: bool = True
+    daily_user_turns: int = 50
+    daily_user_tokens: int = 200_000
+    daily_user_cost_yuan: float = 1.5
+    daily_global_turns: int = 500
+    daily_global_tokens: int = 2_000_000
+    daily_global_cost_yuan: float = 6.5
+    quota_warn_percent: int = 80
+
     # 生成参数（第 6 周做配额时还会用到 max_tokens）
     temperature: float = 0.7
     max_tokens: int = 3000

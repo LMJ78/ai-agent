@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { BarChart3, Bell, KeyRound, LoaderCircle, Send, Trash2, Wallet } from "lucide-react";
+import { BarChart3, Bell, KeyRound, LoaderCircle, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { ApiError, api } from "../lib/api";
-import type { BriefSettings, PushChannelState, UsageSummary } from "../types";
+import type { BriefSettings, PushChannelState, QuotaStatus, UsageSummary } from "../types";
 
 type Props = {
   notify: (message: string, kind?: "ok" | "error") => void;
@@ -10,6 +10,7 @@ type Props = {
 export function SettingsPage({ notify }: Props) {
   const [cfg, setCfg] = useState<BriefSettings | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [push, setPush] = useState<PushChannelState | null>(null);
   const [pushToken, setPushToken] = useState("");
   const [saving, setSaving] = useState(false);
@@ -21,14 +22,16 @@ export function SettingsPage({ notify }: Props) {
   const load = async () => {
     setLoading(true);
     try {
-      const [settings, summary, channel] = await Promise.all([
+      const [settings, summary, channel, quotaStatus] = await Promise.all([
         api<BriefSettings>("/api/settings"),
         api<UsageSummary>("/api/usage/summary?days=30"),
-        api<PushChannelState>("/api/push/channel")
+        api<PushChannelState>("/api/push/channel"),
+        api<QuotaStatus>("/api/usage/quota")
       ]);
       setCfg(settings);
       setUsage(summary);
       setPush(channel);
+      setQuota(quotaStatus);
     } finally {
       setLoading(false);
     }
@@ -205,6 +208,47 @@ export function SettingsPage({ notify }: Props) {
                 保存设置
               </button>
             </div>
+          </div>
+
+          <div className="card quota-card">
+            <div className="row" style={{ marginBottom: 6 }}>
+              <ShieldCheck size={17} />
+              <strong>今日 AI 额度</strong>
+              {quota && (
+                <span className={`quota-badge ${quota.exceeded ? "danger" : quota.user.cost_yuan.percent >= quota.warn_percent ? "warn" : "ok"}`}>
+                  {quota.exceeded ? "已用完" : `¥${quota.user.cost_yuan.used.toFixed(2)} / ¥${quota.user.cost_yuan.limit.toFixed(2)}`}
+                </span>
+              )}
+            </div>
+            <p className="faint" style={{ margin: "0 0 14px", fontSize: 12 }}>
+              每天 00:00 重置，超限后聊天会暂停，避免一晚上烧完整个月的预算。
+            </p>
+            {quota ? (
+              <>
+                <div className="quota-grid">
+                  <div className="quota-row">
+                    <div className="quota-row-head"><span>轮次</span><span>{quota.user.turns.used} / {quota.user.turns.limit}</span></div>
+                    <div className="quota-track"><i style={{ width: `${quota.user.turns.percent}%` }} /></div>
+                  </div>
+                  <div className="quota-row">
+                    <div className="quota-row-head"><span>Tokens</span><span>{quota.user.tokens.used.toLocaleString()} / {quota.user.tokens.limit.toLocaleString()}</span></div>
+                    <div className="quota-track"><i style={{ width: `${quota.user.tokens.percent}%` }} /></div>
+                  </div>
+                  <div className="quota-row">
+                    <div className="quota-row-head"><span>费用</span><span>¥{quota.user.cost_yuan.used.toFixed(2)} / ¥{quota.user.cost_yuan.limit.toFixed(2)}</span></div>
+                    <div className="quota-track"><i style={{ width: `${quota.user.cost_yuan.percent}%` }} /></div>
+                  </div>
+                </div>
+                <p className="faint" style={{ margin: "12px 0 0", fontSize: 12 }}>
+                  全站今日：{quota.global.turns.used} / {quota.global.turns.limit} 轮，
+                  ¥{quota.global.cost_yuan.used.toFixed(2)} / ¥{quota.global.cost_yuan.limit.toFixed(2)}
+                </p>
+              </>
+            ) : (
+              <div className="center" style={{ height: 80 }}>
+                <LoaderCircle className="spin" size={16} />
+              </div>
+            )}
           </div>
 
           <div className="card">

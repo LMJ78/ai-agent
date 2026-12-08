@@ -1,11 +1,12 @@
 """生活首页聚合接口。"""
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
+from app.core.timeutil import CHINA_TZ
 from app.db.base import SessionLocal
 from app.db.init import DEMO_USERNAME
 from app.db.models import ChatSession, Habit, HabitLog, Message, NewsItem, Todo, User
@@ -24,13 +25,14 @@ def test_life_overview_aggregates_today() -> None:
     user_id = _user_id()
     now = datetime.now(timezone.utc).replace(microsecond=0)
     today = date.today()
+    today_noon = datetime.combine(today, time(12, 0), tzinfo=CHINA_TZ)
 
     with SessionLocal() as db:
         db.add(
             Todo(
                 user_id=user_id,
                 title=f"{prefix}-交实验报告",
-                due_at=now + timedelta(hours=2),
+                due_at=today_noon,
             )
         )
         habit = Habit(user_id=user_id, name=f"{prefix}-喝水", icon="💧", remind_at="20:30")
